@@ -1,6 +1,6 @@
 package caddie.wear.glance
 
-import androidx.concurrent.futures.ResolvableFuture
+import androidx.concurrent.futures.CallbackToFutureAdapter
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ColorBuilders.argb
 import androidx.wear.protolayout.DimensionBuilders.dp
@@ -93,7 +93,8 @@ class CaddieTileService : TileService() {
 
     private fun spacer(h: Float) = LayoutElementBuilders.Spacer.Builder().setHeight(dp(h)).build()
 
-    private fun <T : Any> done(v: T): ListenableFuture<T> = ResolvableFuture.create<T>().apply { set(v) }
+    // CallbackToFutureAdapter is the public way to make a ready future (ResolvableFuture is library-internal).
+    private fun <T : Any> done(v: T): ListenableFuture<T> = CallbackToFutureAdapter.getFuture { it.set(v); "tile" }
 
     private companion object {
         const val RESOURCES_VERSION = "1"
