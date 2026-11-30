@@ -7,6 +7,7 @@ It is the Wear OS version of Round Caddie for Pebble Round 2, with extras the bi
 
 - **Distances to the green:** front, centre (or the pin, where it's mapped) and back, measured along your line to the flag.
 - **Runs on the watch on its own.** It uses the watch's GPS (or the phone's, on watches without one). No phone app needed.
+- **Phone companion (optional):** finished rounds sync to the Round Caddie phone app, with round history, a scorecard per round, and strokes-gained trends (off the tee, approach, short game, putting) so you can see where strokes go.
 - **Hole map:** the hole drawn tee to green with fairways, bunkers and water. Tap anywhere for the distance to that spot and from there to the pin. Long-press to clear.
 - **Hazards:** reach and carry distances to every bunker and water hazard between you and the green, and which side they are on.
 - **Shot tracking:** press **Shot** where you hit from. It counts the stroke, measures the last shot, and shows how far you've walked since.

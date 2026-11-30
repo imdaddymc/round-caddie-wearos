@@ -20,6 +20,8 @@ data class HoleScore(
     val shots: List<Shot> = emptyList(),
     val putts: Int = 0,
     val penalties: Int = 0,
+    /** Where the first putt was hit from, for putting stats. */
+    val firstPuttAt: LatLon? = null,
     /** Tee shot finished on the fairway; null when not known (par 3s, or not tracked). */
     val fairway: Boolean? = null,
 ) {
@@ -69,7 +71,9 @@ data class Round(
         }.copy(history = history + (hole to StrokeKind.SHOT))
     }
 
-    fun addPutt() = update { it.copy(putts = it.putts + 1) }.copy(history = history + (hole to StrokeKind.PUTT))
+    fun addPutt(at: LatLon? = null) = update {
+        it.copy(putts = it.putts + 1, firstPuttAt = if (it.putts == 0) at else it.firstPuttAt)
+    }.copy(history = history + (hole to StrokeKind.PUTT))
 
     fun addPenalty() = update { it.copy(penalties = it.penalties + 1) }.copy(history = history + (hole to StrokeKind.PENALTY))
 
@@ -81,7 +85,7 @@ data class Round(
         return update { s ->
             when (kind) {
                 StrokeKind.SHOT -> s.copy(shots = s.shots.dropLast(1), fairway = if (s.shots.size <= 2) null else s.fairway)
-                StrokeKind.PUTT -> s.copy(putts = maxOf(0, s.putts - 1))
+                StrokeKind.PUTT -> s.copy(putts = maxOf(0, s.putts - 1), firstPuttAt = if (s.putts <= 1) null else s.firstPuttAt)
                 StrokeKind.PENALTY -> s.copy(penalties = maxOf(0, s.penalties - 1))
             }
         }.copy(history = history.filterIndexed { j, _ -> j != i })
