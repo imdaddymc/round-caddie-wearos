@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -23,7 +25,7 @@ android {
     signingConfigs {
         create("release") {
             // Filled from environment variables in CI or a local keystore.properties; never committed.
-            val props = java.util.Properties()
+            val props = Properties()
             val f = rootProject.file("keystore.properties")
             if (f.exists()) f.inputStream().use { props.load(it) }
             fun v(k: String, env: String) = props.getProperty(k) ?: System.getenv(env)
