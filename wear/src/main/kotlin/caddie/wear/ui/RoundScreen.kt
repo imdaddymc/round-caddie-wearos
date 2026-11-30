@@ -309,11 +309,11 @@ private fun MorePage(state: CaddieState, controller: RoundController, nav: NavHo
     ListScreen {
         item { ListHeader { Text(round.course.name, maxLines = 2, textAlign = TextAlign.Center) } }
         item {
-            Chip(Modifier.fillMaxWidth(), onClick = { nav.navigate(Routes.SCORECARD) }, colors = ChipDefaults.primaryChipColors(),
+            Chip(modifier = Modifier.fillMaxWidth(), onClick = { nav.navigate(Routes.SCORECARD) }, colors = ChipDefaults.primaryChipColors(),
                 label = { Text("Scorecard") })
         }
         item {
-            Chip(Modifier.fillMaxWidth(), onClick = { controller.edit { it.addPenalty() } }, colors = ChipDefaults.secondaryChipColors(),
+            Chip(modifier = Modifier.fillMaxWidth(), onClick = { controller.edit { it.addPenalty() } }, colors = ChipDefaults.secondaryChipColors(),
                 label = { Text("Add penalty stroke") },
                 secondaryLabel = if (round.score.penalties > 0) { { Text("${round.score.penalties} on this hole") } } else null)
         }
@@ -331,15 +331,15 @@ private fun MorePage(state: CaddieState, controller: RoundController, nav: NavHo
             }
         }
         item {
-            Chip(Modifier.fillMaxWidth(), onClick = { nav.navigate(Routes.CLUBS) }, colors = ChipDefaults.secondaryChipColors(),
+            Chip(modifier = Modifier.fillMaxWidth(), onClick = { nav.navigate(Routes.CLUBS) }, colors = ChipDefaults.secondaryChipColors(),
                 label = { Text("Club distances") })
         }
         item {
-            Chip(Modifier.fillMaxWidth(), onClick = { nav.navigate(Routes.SETTINGS) }, colors = ChipDefaults.secondaryChipColors(),
+            Chip(modifier = Modifier.fillMaxWidth(), onClick = { nav.navigate(Routes.SETTINGS) }, colors = ChipDefaults.secondaryChipColors(),
                 label = { Text("Settings") })
         }
         item {
-            Chip(Modifier.fillMaxWidth(), onClick = { nav.navigate(Routes.END) }, colors = ChipDefaults.secondaryChipColors(),
+            Chip(modifier = Modifier.fillMaxWidth(), onClick = { nav.navigate(Routes.END) }, colors = ChipDefaults.secondaryChipColors(),
                 label = { Text("End round", color = Flag) })
         }
         item { Spacer(Modifier.height(12.dp)) }
