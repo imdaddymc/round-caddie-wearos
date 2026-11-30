@@ -10,6 +10,8 @@ import caddie.core.Osm
 import caddie.core.Round
 import caddie.core.Units
 import caddie.core.acceptSwing
+import caddie.core.Wind
+import caddie.core.elevationSamplePoints
 import caddie.core.clubAverages
 import caddie.core.convert
 import caddie.core.greenDistances
@@ -20,6 +22,7 @@ import caddie.wear.data.LocationSource
 import caddie.wear.data.Overpass
 import caddie.wear.data.Settings
 import caddie.wear.data.ShotSensor
+import caddie.wear.data.OpenMeteo
 import caddie.wear.data.Storage
 import caddie.wear.glance.Glance
 import caddie.wear.glance.GlanceUpdates
@@ -52,6 +55,9 @@ data class CaddieState(
     val autoAdvance: Boolean = true,
     val trackClubs: Boolean = true,
     val autoShots: Boolean = true,
+    val playsLike: Boolean = true,
+    /** Wind at the course now, for plays-like distances. */
+    val wind: Wind? = null,
     /** The watch has the motion sensors for automatic shot detection. */
     val canDetectShots: Boolean = false,
     /** When the motion sensors last marked a shot (elapsed ms), for the "shot detected" note. */
@@ -80,6 +86,7 @@ class RoundController(private val context: Context) {
             autoAdvance = settings.autoAdvance,
             trackClubs = settings.trackClubs,
             autoShots = settings.autoShots,
+            playsLike = settings.playsLike,
         )
     )
     val state: StateFlow<CaddieState> = _state.asStateFlow()
@@ -157,6 +164,42 @@ class RoundController(private val context: Context) {
             if (next.hole != r.hole) { save(next); buzz() }
         }
         glances.push(glance())
+        ensurePlaysLikeData()
+    }
+
+    // ---------- plays-like: heights and wind ----------
+
+    private val meteo = OpenMeteo()
+    private var windAt = 0L
+    private var elevTriedAt = 0L
+
+    /**
+     * Fetches ground heights along the course once (then cached with it) and the wind
+     * every 15 minutes. Cheap to call on every fix: it only starts a lookup when due.
+     */
+    private fun ensurePlaysLikeData() {
+        val s = _state.value
+        val r = s.round ?: return
+        if (!s.playsLike || r.greensOnly) return
+        val now = System.currentTimeMillis()
+        if (now - windAt > WIND_MAX_AGE_MS) {
+            windAt = now
+            scope.launch { meteo.wind(r.course.lat, r.course.lon)?.let { w -> _state.update { it.copy(wind = w) } } }
+        }
+        if (r.course.elevation.isEmpty() && now - elevTriedAt > ELEV_RETRY_MS) {
+            elevTriedAt = now
+            val id = r.course.id
+            scope.launch {
+                val pts = r.course.holes.flatMap { elevationSamplePoints(it) }
+                val heights = meteo.elevations(pts) ?: return@launch
+                val cur = _state.value.round ?: return@launch
+                if (cur.course.id != id) return@launch
+                save(cur.copy(course = cur.course.copy(elevation = heights)))
+                withContext(Dispatchers.IO) {
+                    storage.course(id)?.let { c -> storage.saveCourse(c.copy(elevation = (c.elevation + heights).distinct())) }
+                }
+            }
+        }
     }
 
     // ---------- tile and complication ----------
@@ -292,6 +335,7 @@ class RoundController(private val context: Context) {
     fun setUnits(u: Units) { settings.units = u; _state.update { it.copy(units = u) } }
     fun setAutoAdvance(v: Boolean) { settings.autoAdvance = v; _state.update { it.copy(autoAdvance = v) } }
     fun setTrackClubs(v: Boolean) { settings.trackClubs = v; _state.update { it.copy(trackClubs = v) } }
+    fun setPlaysLike(v: Boolean) { settings.playsLike = v; _state.update { it.copy(playsLike = v) }; ensurePlaysLikeData() }
     fun setAutoShots(v: Boolean) { settings.autoShots = v; _state.update { it.copy(autoShots = v) }; updateSensors() }
     var seenTips: Boolean
         get() = settings.seenTips
@@ -309,5 +353,7 @@ class RoundController(private val context: Context) {
     private companion object {
         /** A round left alone this long is treated as finished. */
         const val ROUND_TTL_MS = 14 * 3600 * 1000L
+        const val WIND_MAX_AGE_MS = 15 * 60 * 1000L
+        const val ELEV_RETRY_MS = 5 * 60 * 1000L
     }
 }

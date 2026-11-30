@@ -295,3 +295,39 @@ class AcceptSwingTest {
         assertTrue(acceptSwing(r, pt(0, 220), 30_000), "next shot down the fairway")
     }
 }
+
+class PlaysLikeTest {
+    @Test fun uphillAddsDownhillTakesOffLess() {
+        near(playsLike(150.0, 10.0, null, 0.0).metres, 160.0)
+        near(playsLike(150.0, -10.0, null, 0.0).metres, 142.0)
+        near(playsLike(150.0, null, null, 0.0).metres, 150.0)
+    }
+
+    @Test fun headTailAndCrossWind() {
+        // 5 m/s from the north, shot heading north: straight into it.
+        near(playsLike(150.0, 0.0, Wind(5.0, 0.0), 0.0).metres, 150 * (1 + 0.022 * 5), 0.01)
+        // Same wind, shot heading south: straight downwind.
+        near(playsLike(150.0, 0.0, Wind(5.0, 0.0), 180.0).metres, 150 * (1 - 0.011 * 5), 0.01)
+        // Shot heading east: all crosswind.
+        near(playsLike(150.0, 0.0, Wind(5.0, 0.0), 90.0).metres, 150.0, 0.01)
+    }
+
+    @Test fun bearings() {
+        near(bearing(pt(0, 0), pt(0, 100)), 0.0, 0.01)
+        near(bearing(pt(0, 0), pt(100, 0)), 90.0, 0.01)
+        near(bearing(pt(0, 0), pt(-100, 0)), 270.0, 0.01)
+    }
+
+    @Test fun heightFromSamples() {
+        val s = listOf(ElevPoint(pt(0, 0), 10.0), ElevPoint(pt(0, 100), 20.0))
+        near(elevationAt(pt(0, 50), s), 15.0, 0.01)
+        near(elevationAt(pt(0, 0), s), 10.0, 0.01)
+        assertNull(elevationAt(pt(0, 1000), s))
+    }
+
+    @Test fun samplePointsAlongHole() {
+        val h = Hole(1, 4, pt(0, 0), Green(pt(0, 200)), listOf(pt(0, 0), pt(0, 200)))
+        val pts = elevationSamplePoints(h)
+        assertTrue(pts.size in 6..7, "tee, a point every 40 m, green: ${pts.size}")
+    }
+}

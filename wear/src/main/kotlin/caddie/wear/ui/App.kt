@@ -349,6 +349,16 @@ fun SettingsScreen(state: CaddieState, controller: RoundController) {
                 toggleControl = { Switch(checked = state.trackClubs) },
             )
         }
+        item {
+            ToggleChip(
+                modifier = Modifier.fillMaxWidth(),
+                checked = state.playsLike,
+                onCheckedChange = controller::setPlaysLike,
+                label = { Text("Plays-like distance") },
+                secondaryLabel = { Text("Adjusts for height and wind") },
+                toggleControl = { Switch(checked = state.playsLike) },
+            )
+        }
         if (state.canDetectShots) {
             item {
                 ToggleChip(

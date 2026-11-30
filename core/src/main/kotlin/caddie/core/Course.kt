@@ -54,6 +54,8 @@ data class Course(
     val loops: List<List<Hole>>,
     val loopNames: List<String>? = null,
     val greens: List<Green>,
+    /** Ground heights along the holes, for plays-like distances. Empty until fetched. */
+    val elevation: List<ElevPoint> = emptyList(),
 ) {
     val holes: List<Hole> get() = loops.firstOrNull() ?: emptyList()
 
