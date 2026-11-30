@@ -238,3 +238,60 @@ class ClubTest {
         assertEquals(listOf(ClubShot("Dr", distance(pt(0, 0), pt(0, 220)))), measuredShots(s))
     }
 }
+
+class SwingTest {
+    private val ms = 1_000_000L
+
+    /** Feeds 100 Hz samples: gyro and accel magnitudes as functions of time in ms. */
+    private fun run(d: SwingDetector, totalMs: Int, gyro: (Int) -> Double, accel: (Int) -> Double): List<Long> {
+        val out = ArrayList<Long>()
+        for (t in 0 until totalMs step 10) {
+            d.onGyro(t * ms, gyro(t).toFloat(), 0f, 0f)?.let { out.add(it) }
+            d.onAccel(t * ms, 0f, 0f, accel(t).toFloat())?.let { out.add(it) }
+        }
+        return out
+    }
+
+    private fun bump(t: Int, at: Int, width: Int, peak: Double, base: Double) =
+        if (kotlin.math.abs(t - at) <= width) peak else base
+
+    @Test fun fullSwingIsDetectedOnce() {
+        val hits = run(SwingDetector(), 4000,
+            gyro = { bump(it, 1000, 120, 20.0, 1.0) },          // ~1150 deg/s around impact
+            accel = { bump(it, 1040, 40, 60.0, 9.8) })          // ~6 g at impact
+        assertEquals(1, hits.size)
+        assertTrue(hits[0] in 880 * ms..1100 * ms)
+    }
+
+    @Test fun walkingAndPuttingAreIgnored() {
+        assertTrue(run(SwingDetector(), 10000, gyro = { 2.5 + (it % 500) / 250.0 }, accel = { 9.8 + (it % 400) / 100.0 }).isEmpty())
+        assertTrue(run(SwingDetector(), 4000, gyro = { bump(it, 1000, 300, 4.0, 0.5) }, accel = { bump(it, 1000, 30, 14.0, 9.8) }).isEmpty())
+    }
+
+    @Test fun fastTurnWithoutImpactIsIgnored() {
+        assertTrue(run(SwingDetector(), 4000, gyro = { bump(it, 1000, 120, 20.0, 1.0) }, accel = { 11.0 }).isEmpty())
+    }
+
+    @Test fun twoSwingsFarApartBothCount() {
+        val hits = run(SwingDetector(), 10000,
+            gyro = { bump(it, 1000, 120, 20.0, 1.0).coerceAtLeast(bump(it, 7000, 120, 20.0, 1.0)) },
+            accel = { bump(it, 1040, 40, 60.0, 9.8).coerceAtLeast(bump(it, 7040, 40, 60.0, 9.8)) })
+        assertEquals(2, hits.size)
+    }
+}
+
+class AcceptSwingTest {
+    private val hole = Hole(1, 4, pt(0, 0), Green(pt(0, 380), null, rect(-12, 365, 12, 395)), listOf(pt(0, 0), pt(0, 380)))
+    private val round = Round(Course("way/1", "Test", LAT0, LON0, listOf(listOf(hole)), null, emptyList()))
+
+    @Test fun teeShotAccepted() = assertTrue(acceptSwing(round, pt(0, 0), 1000))
+
+    @Test fun onTheGreenIgnored() = assertFalse(acceptSwing(round, pt(3, 378), 1000))
+
+    @Test fun practiceSwingThenRealSwingIsOneShot() {
+        val r = round.markShot(pt(0, 0), time = 1000, auto = true)
+        assertFalse(acceptSwing(r, pt(2, 1), 20_000))
+        assertTrue(acceptSwing(r, pt(2, 1), 90_000), "a minute later it's a new shot")
+        assertTrue(acceptSwing(r, pt(0, 220), 30_000), "next shot down the fairway")
+    }
+}

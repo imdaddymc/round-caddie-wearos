@@ -2,9 +2,17 @@ package caddie.core
 
 import kotlinx.serialization.Serializable
 
-/** A marked shot: where it was hit from (null when marked without GPS) and the club. */
+/**
+ * A marked shot: where it was hit from (null when marked without GPS), the club, when
+ * (epoch ms), and whether the motion sensors marked it rather than the player.
+ */
 @Serializable
-data class Shot(val at: LatLon? = null, val club: String? = null)
+data class Shot(
+    val at: LatLon? = null,
+    val club: String? = null,
+    val time: Long = 0,
+    val auto: Boolean = false,
+)
 
 @Serializable
 data class HoleScore(
@@ -49,10 +57,10 @@ data class Round(
      * Mark a shot from here. The second shot on a par 4 or 5 also tells us where the
      * tee shot finished, so the fairway is filled in from the map when it's known.
      */
-    fun markShot(at: LatLon?, club: String? = null): Round {
+    fun markShot(at: LatLon?, club: String? = null, time: Long = 0, auto: Boolean = false): Round {
         val h = currentHole
         return update { s ->
-            val shots = s.shots + Shot(at, club)
+            val shots = s.shots + Shot(at, club, time, auto)
             var fw = s.fairway
             if (fw == null && shots.size == 2 && at != null && h != null && h.par >= 4 && h.fairways.isNotEmpty()) {
                 fw = h.fairways.any { pointInPoly(at, it) }
