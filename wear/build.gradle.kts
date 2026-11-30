@@ -71,6 +71,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-service:2.8.7")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.wear:wear:1.3.0")
+    // androidx.wear pulls in an old Fragment; 1.3+ is needed for the permission request API.
+    implementation("androidx.fragment:fragment:1.8.5")
     implementation("androidx.wear:wear-ongoing:1.0.0")
     implementation("com.google.android.gms:play-services-location:21.3.0")
 
