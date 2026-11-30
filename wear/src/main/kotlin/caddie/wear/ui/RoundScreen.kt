@@ -247,7 +247,7 @@ private fun MapPage(state: CaddieState, target: LatLon?, onTarget: (LatLon?) -> 
         return
     }
     Box(Modifier.fillMaxSize()) {
-        HoleMap(hole, here, target, onTarget, Modifier.fillMaxSize())
+        HoleMap(hole, here, state.fix?.accuracy, target, onTarget, Modifier.fillMaxSize())
         Column(Modifier.align(Alignment.TopCenter).padding(top = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (target != null && here != null) {
                 val t = targetDistances(here, target, hole.green)
