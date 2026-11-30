@@ -1,6 +1,7 @@
 package caddie.wear.data
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Log
@@ -60,6 +61,9 @@ class Workout(private val context: Context) {
     private fun granted(p: String) = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
 
     /** Starts tracking, or picks up a workout this app started before it was restarted. */
+    // ExerciseTrackedStatus constants are public API, but lint misreads their companion as
+    // restricted (a known false positive in health-services-client 1.0).
+    @SuppressLint("RestrictedApi")
     suspend fun start(roundStartedAt: Long) {
         if (!hasPermission()) return
         try {
@@ -98,6 +102,9 @@ class Workout(private val context: Context) {
     }
 
     /** Ends tracking and returns what it measured, or null if no workout ran. */
+    // ExerciseTrackedStatus constants are public API, but lint misreads their companion as
+    // restricted (a known false positive in health-services-client 1.0).
+    @SuppressLint("RestrictedApi")
     suspend fun end(endedAt: Long): WorkoutSummary? {
         if (startedAt == 0L) return null
         try {
