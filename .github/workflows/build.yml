@@ -1,0 +1,34 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Course maths tests
+        run: ./gradlew :core:test
+      - name: Build the watch app
+        run: ./gradlew :wear:assembleDebug :wear:bundleRelease
+      - name: Lint
+        run: ./gradlew :wear:lintDebug
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: round-caddie-wearos
+          path: |
+            wear/build/outputs/apk/debug/*.apk
+            wear/build/outputs/bundle/release/*.aab
+            wear/build/reports/lint-results-debug.html
+            core/build/reports/tests/
+          if-no-files-found: warn
