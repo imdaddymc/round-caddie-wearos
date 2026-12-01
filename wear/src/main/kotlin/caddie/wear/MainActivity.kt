@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity() {
 
     private val askPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         controller.onPermission(hasLocation())
+        controller.onWorkoutPermission()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,6 +64,10 @@ class MainActivity : ComponentActivity() {
     private fun requestPermissions() {
         val perms = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
         if (Build.VERSION.SDK_INT >= 33) perms.add(Manifest.permission.POST_NOTIFICATIONS)
+        if (controller.state.value.trackWorkout) {
+            perms.add(Manifest.permission.BODY_SENSORS)
+            perms.add(Manifest.permission.ACTIVITY_RECOGNITION)
+        }
         askPermissions.launch(perms.toTypedArray())
     }
 

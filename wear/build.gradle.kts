@@ -83,7 +83,12 @@ dependencies {
     implementation("androidx.wear.protolayout:protolayout:1.2.1")
     implementation("androidx.wear.watchface:watchface-complications-data-source-ktx:1.2.1")
     implementation("androidx.concurrent:concurrent-futures:1.2.0")
-    implementation("com.google.guava:listenablefuture:1.0")
+    implementation("androidx.concurrent:concurrent-futures-ktx:1.2.0")
+    // Golf workout tracking (heart rate, calories, steps).
+    implementation("androidx.health:health-services-client:1.0.0")
+    // Health Services brings Guava at runtime, which empties the standalone listenablefuture
+    // artifact; depend on Guava directly so ListenableFuture stays on the compile classpath.
+    implementation("com.google.guava:guava:33.3.1-android")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

@@ -55,6 +55,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
+import androidx.health.connect.client.PermissionController
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import androidx.compose.material3.Button
 import caddie.core.HoleRecord
 import caddie.core.RoundRecord
 import caddie.core.StrokesGained
@@ -67,15 +74,38 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 
+/** Whether rounds go to Health Connect: not installed, not yet allowed, or on. */
+enum class Health { UNAVAILABLE, ASK, ON }
+
 class MainActivity : ComponentActivity() {
+    private val health = MutableStateFlow(Health.UNAVAILABLE)
+
+    private val askHealth = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { got ->
+        if (HealthPermission.getWritePermission(ExerciseSessionRecord::class) in got) {
+            health.value = Health.ON
+            // Log the rounds already on the phone too.
+            lifecycleScope.launch { HealthLog.write(this@MainActivity, RoundStore.rounds.value) }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { CaddieTheme { PhoneScreens(onDelete = ::deleteRound) } }
+        setContent {
+            val h by health.collectAsState()
+            CaddieTheme { PhoneScreens(onDelete = ::deleteRound, health = h, onHealth = { askHealth.launch(HealthLog.permissions) }) }
+        }
     }
 
     override fun onResume() {
         super.onResume()
+        lifecycleScope.launch {
+            health.value = when {
+                !HealthLog.available(this@MainActivity) -> Health.UNAVAILABLE
+                HealthPermission.getWritePermission(ExerciseSessionRecord::class) in HealthLog.granted(this@MainActivity) -> Health.ON
+                else -> Health.ASK
+            }
+        }
         // Catch up on rounds that arrived while the listener couldn't run.
         Wearable.getDataClient(this).dataItems.addOnSuccessListener { buf: DataItemBuffer ->
             try { buf.forEach { RoundListenerService.saveItem(it) } } finally { buf.release() }
@@ -106,7 +136,7 @@ private enum class Tab(val label: String, val glyph: String) { ROUNDS("Rounds", 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PhoneScreens(onDelete: (String) -> Unit) {
+private fun PhoneScreens(onDelete: (String) -> Unit, health: Health, onHealth: () -> Unit) {
     val rounds by RoundStore.rounds.collectAsState()
     var tab by rememberSaveable { mutableStateOf(Tab.ROUNDS) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -154,7 +184,7 @@ private fun PhoneScreens(onDelete: (String) -> Unit) {
             when {
                 open != null -> RoundDetail(open)
                 rounds.isEmpty() -> Empty()
-                tab == Tab.ROUNDS -> RoundList(rounds) { openId = it }
+                tab == Tab.ROUNDS -> RoundList(rounds, health, onHealth) { openId = it }
                 else -> Trends(rounds)
             }
         }
@@ -193,9 +223,22 @@ private fun sgColor(x: Double) = if (x >= 0) MaterialTheme.colorScheme.primary e
 // ---------- Rounds ----------
 
 @Composable
-private fun RoundList(rounds: List<RoundRecord>, onOpen: (String) -> Unit) {
+private fun RoundList(rounds: List<RoundRecord>, health: Health, onHealth: () -> Unit, onOpen: (String) -> Unit) {
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Summary(rounds) }
+        if (health == Health.ASK) item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Log rounds as workouts", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Save each round to Health Connect as golf, with the calories, steps and distance your watch measured.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = onHealth) { Text("Turn on") }
+                }
+            }
+        }
         items(rounds, key = { it.id }) { r ->
             Card(Modifier.fillMaxWidth().clickable { onOpen(r.id) }) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -94,7 +94,7 @@ fun CaddieApp(controller: RoundController, onRequestPermission: () -> Unit) {
             composable(Routes.CLUB) { ClubPickScreen(state, controller, nav) }
             composable(Routes.SCORECARD) { ScorecardScreen(state, controller, nav) }
             composable(Routes.CLUBS) { ClubsScreen(state) }
-            composable(Routes.SETTINGS) { SettingsScreen(state, controller) }
+            composable(Routes.SETTINGS) { SettingsScreen(state, controller, onRequestPermission) }
             composable(Routes.END) { EndScreen(state, controller, nav) }
         }
     }
@@ -316,7 +316,7 @@ fun ClubsScreen(state: CaddieState) {
 }
 
 @Composable
-fun SettingsScreen(state: CaddieState, controller: RoundController) {
+fun SettingsScreen(state: CaddieState, controller: RoundController, onRequestPermission: () -> Unit) {
     ListScreen {
         item { ListHeader { Text("Settings") } }
         item {
@@ -370,6 +370,19 @@ fun SettingsScreen(state: CaddieState, controller: RoundController) {
                     toggleControl = { Switch(checked = state.autoShots) },
                 )
             }
+        }
+        item {
+            ToggleChip(
+                modifier = Modifier.fillMaxWidth(),
+                checked = state.trackWorkout,
+                onCheckedChange = { on ->
+                    controller.setTrackWorkout(on)
+                    if (on && !controller.workoutPermitted()) onRequestPermission()
+                },
+                label = { Text("Log as workout") },
+                secondaryLabel = { Text("Heart rate, steps, calories") },
+                toggleControl = { Switch(checked = state.trackWorkout) },
+            )
         }
         item { Note("Course, hole and hazard outlines come from OpenStreetMap. Anyone can add a missing course at openstreetmap.org.") }
     }

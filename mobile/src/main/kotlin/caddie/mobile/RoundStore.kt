@@ -35,12 +35,13 @@ object RoundStore {
 
     /** Saves a round sent by the watch. The same round arriving twice replaces itself. */
     @Synchronized
-    fun save(text: String) {
-        val r = decode(text, "incoming round") ?: return
+    fun save(text: String): RoundRecord? {
+        val r = decode(text, "incoming round") ?: return null
         val tmp = File(dir, "${r.id}.tmp")
         tmp.writeText(text)
         tmp.renameTo(fileOf(r.id))
         _rounds.value = (_rounds.value.filter { it.id != r.id } + r).sortedByDescending { it.startedAt }
+        return r
     }
 
     @Synchronized

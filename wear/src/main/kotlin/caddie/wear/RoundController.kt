@@ -24,6 +24,7 @@ import caddie.wear.data.Overpass
 import caddie.wear.data.Settings
 import caddie.wear.data.ShotSensor
 import caddie.wear.data.PhoneSync
+import caddie.wear.data.Workout
 import caddie.wear.data.OpenMeteo
 import caddie.wear.data.Storage
 import caddie.wear.glance.Glance
@@ -62,6 +63,7 @@ data class CaddieState(
     val wind: Wind? = null,
     /** The watch has the motion sensors for automatic shot detection. */
     val canDetectShots: Boolean = false,
+    val trackWorkout: Boolean = true,
     /** When the motion sensors last marked a shot (elapsed ms), for the "shot detected" note. */
     val autoShotAt: Long = 0,
     val clubs: List<ClubAverage> = emptyList(),
@@ -89,6 +91,7 @@ class RoundController(private val context: Context) {
             trackClubs = settings.trackClubs,
             autoShots = settings.autoShots,
             playsLike = settings.playsLike,
+            trackWorkout = settings.trackWorkout,
         )
     )
     val state: StateFlow<CaddieState> = _state.asStateFlow()
@@ -100,10 +103,22 @@ class RoundController(private val context: Context) {
 
     private val shotSensor = ShotSensor(context) { onSwing() }
 
+    private val workout = Workout(context)
+
     init {
         refreshClubs()
         _state.update { it.copy(canDetectShots = shotSensor.available) }
         updateSensors()
+        // Pick the workout back up if the app was restarted mid-round.
+        _state.value.round?.let { r -> if (settings.trackWorkout) scope.launch { workout.start(r.startedAt) } }
+    }
+
+    fun workoutPermitted() = workout.hasPermission()
+
+    /** After the permission prompt: start the workout for a round already in play. */
+    fun onWorkoutPermission() {
+        val r = _state.value.round ?: return
+        if (settings.trackWorkout && workout.hasPermission()) scope.launch { workout.start(r.startedAt) }
     }
 
     // ---------- automatic shot detection ----------
@@ -296,6 +311,7 @@ class RoundController(private val context: Context) {
     private fun newRound(c: Course) {
         val now = System.currentTimeMillis()
         save(Round(course = c, startedAt = now, touchedAt = now))
+        if (settings.trackWorkout) scope.launch { workout.start(now) }
     }
 
     /** Apply a change to the round in play and save it. */
@@ -313,9 +329,11 @@ class RoundController(private val context: Context) {
 
     fun endRound() {
         val r = _state.value.round ?: return
-        // The phone app keeps the history and works out stats; send it the round.
-        if (r.scores.any { it.strokes > 0 }) {
-            runCatching { phone.send(recordOf(r, System.currentTimeMillis())) }
+        // The phone app keeps the history, works out stats and logs the workout; send it the round.
+        val ended = System.currentTimeMillis()
+        scope.launch {
+            val w = workout.end(ended)
+            if (r.scores.any { it.strokes > 0 }) runCatching { phone.send(recordOf(r, ended, w)) }
         }
         historyShots = (historyShots + measuredShots(r)).takeLast(600)
         scope.launch(Dispatchers.IO) { storage.addClubShots(measuredShots(r)) }
@@ -346,6 +364,11 @@ class RoundController(private val context: Context) {
     fun setAutoAdvance(v: Boolean) { settings.autoAdvance = v; _state.update { it.copy(autoAdvance = v) } }
     fun setTrackClubs(v: Boolean) { settings.trackClubs = v; _state.update { it.copy(trackClubs = v) } }
     fun setPlaysLike(v: Boolean) { settings.playsLike = v; _state.update { it.copy(playsLike = v) }; ensurePlaysLikeData() }
+    fun setTrackWorkout(v: Boolean) {
+        settings.trackWorkout = v; _state.update { it.copy(trackWorkout = v) }
+        val r = _state.value.round ?: return
+        scope.launch { if (v) workout.start(r.startedAt) else workout.end(System.currentTimeMillis()) }
+    }
     fun setAutoShots(v: Boolean) { settings.autoShots = v; _state.update { it.copy(autoShots = v) }; updateSensors() }
     var seenTips: Boolean
         get() = settings.seenTips

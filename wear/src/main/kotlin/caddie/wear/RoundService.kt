@@ -54,10 +54,10 @@ class RoundService : LifecycleService() {
             .build()
             .apply(applicationContext)
 
-        ServiceCompat.startForeground(
-            this, NOTIFICATION_ID, builder.build(),
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0,
-        )
+        // Add the health type only when a workout permission is granted; Android refuses it otherwise.
+        var type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
+        if (Build.VERSION.SDK_INT >= 34 && controller.workoutPermitted()) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, builder.build(), type)
 
         // Stop when the round ends.
         if (watching) return START_NOT_STICKY
