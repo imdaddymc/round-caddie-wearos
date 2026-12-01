@@ -9,6 +9,7 @@ import caddie.core.CourseSummary
 import caddie.core.Osm
 import caddie.core.Round
 import caddie.core.Units
+import caddie.core.acceptSwing
 import caddie.core.clubAverages
 import caddie.core.convert
 import caddie.core.greenDistances
@@ -18,6 +19,7 @@ import caddie.wear.data.Fix
 import caddie.wear.data.LocationSource
 import caddie.wear.data.Overpass
 import caddie.wear.data.Settings
+import caddie.wear.data.ShotSensor
 import caddie.wear.data.Storage
 import caddie.wear.glance.Glance
 import caddie.wear.glance.GlanceUpdates
@@ -49,6 +51,11 @@ data class CaddieState(
     val units: Units = Units.YARDS,
     val autoAdvance: Boolean = true,
     val trackClubs: Boolean = true,
+    val autoShots: Boolean = true,
+    /** The watch has the motion sensors for automatic shot detection. */
+    val canDetectShots: Boolean = false,
+    /** When the motion sensors last marked a shot (elapsed ms), for the "shot detected" note. */
+    val autoShotAt: Long = 0,
     val clubs: List<ClubAverage> = emptyList(),
     val ambient: Boolean = false,
 ) {
@@ -72,6 +79,7 @@ class RoundController(private val context: Context) {
             units = settings.units,
             autoAdvance = settings.autoAdvance,
             trackClubs = settings.trackClubs,
+            autoShots = settings.autoShots,
         )
     )
     val state: StateFlow<CaddieState> = _state.asStateFlow()
@@ -81,7 +89,32 @@ class RoundController(private val context: Context) {
     private var gpsJob: Job? = null
     private var gpsInterval = 0L
 
-    init { refreshClubs() }
+    private val shotSensor = ShotSensor(context) { onSwing() }
+
+    init {
+        refreshClubs()
+        _state.update { it.copy(canDetectShots = shotSensor.available) }
+        updateSensors()
+    }
+
+    // ---------- automatic shot detection ----------
+
+    /** Motion sensors run only during a round with the setting on. */
+    private fun updateSensors() {
+        val s = _state.value
+        if (s.roundActive && s.autoShots && s.round?.greensOnly == false) shotSensor.start() else shotSensor.stop()
+    }
+
+    private fun onSwing() {
+        val s = _state.value
+        val r = s.round ?: return
+        val now = System.currentTimeMillis()
+        if (!acceptSwing(r, s.fix?.at, now)) return
+        save(r.markShot(s.fix?.at, time = now, auto = true).copy(touchedAt = now))
+        refreshClubs()
+        _state.update { it.copy(autoShotAt = android.os.SystemClock.elapsedRealtime()) }
+        buzz(double = true)
+    }
 
     // ---------- GPS ----------
 
@@ -227,7 +260,7 @@ class RoundController(private val context: Context) {
         refreshClubs()
     }
 
-    fun markShot() = edit { it.markShot(_state.value.fix?.at) }
+    fun markShot() = edit { it.markShot(_state.value.fix?.at, time = System.currentTimeMillis()) }
 
     fun endRound() {
         val r = _state.value.round ?: return
@@ -243,6 +276,7 @@ class RoundController(private val context: Context) {
         _state.update { it.copy(round = if (r.active) r else null) }
         scope.launch(Dispatchers.IO) { storage.saveRound(r) }
         updateGps()
+        updateSensors()
         glances.push(glance())
     }
 
@@ -258,14 +292,18 @@ class RoundController(private val context: Context) {
     fun setUnits(u: Units) { settings.units = u; _state.update { it.copy(units = u) } }
     fun setAutoAdvance(v: Boolean) { settings.autoAdvance = v; _state.update { it.copy(autoAdvance = v) } }
     fun setTrackClubs(v: Boolean) { settings.trackClubs = v; _state.update { it.copy(trackClubs = v) } }
+    fun setAutoShots(v: Boolean) { settings.autoShots = v; _state.update { it.copy(autoShots = v) }; updateSensors() }
     var seenTips: Boolean
         get() = settings.seenTips
         set(v) { settings.seenTips = v }
 
     @Suppress("DEPRECATION")
-    private fun buzz() {
+    private fun buzz(double: Boolean = false) {
         val v = context.getSystemService(Vibrator::class.java) ?: return
-        v.vibrate(VibrationEffect.createOneShot(200, VibrationEffect.DEFAULT_AMPLITUDE))
+        v.vibrate(
+            if (double) VibrationEffect.createWaveform(longArrayOf(0, 60, 80, 60), -1)
+            else VibrationEffect.createOneShot(200, VibrationEffect.DEFAULT_AMPLITUDE)
+        )
     }
 
     private companion object {
