@@ -331,3 +331,56 @@ class PlaysLikeTest {
         assertTrue(pts.size in 6..7, "tee, a point every 40 m, green: ${pts.size}")
     }
 }
+
+class RecordTest {
+    private val green = Green(pt(0, 380), null, rect(-12, 365, 12, 395))
+    private val hole = Hole(1, 4, pt(0, 0), green, listOf(pt(0, 0), pt(0, 380)),
+        fairways = listOf(rect(-15, 150, 15, 340)), hazards = listOf(Hazard(HazardKind.BUNKER, rect(20, 340, 35, 360))))
+    private val course = Course("way/1", "Test", LAT0, LON0, listOf(listOf(hole)), null, emptyList())
+
+    @Test fun recordKeepsOrderLiesAndLengths() {
+        val r = Round(course).markShot(pt(0, 0), "Dr").markShot(pt(0, 240), "8i").addPutt(pt(0, 374)).addPutt()
+        val rec = recordOf(r, 99)
+        val h = rec.holes.single()
+        assertEquals(listOf(StrokeKind.SHOT, StrokeKind.SHOT, StrokeKind.PUTT, StrokeKind.PUTT), h.sequence.map { it.kind })
+        assertEquals(listOf(Lie.TEE, Lie.FAIRWAY, Lie.GREEN, Lie.GREEN), h.sequence.map { it.lie })
+        near(h.sequence[0].length, 240.0)
+        near(h.sequence[1].length, 134.0)
+        near(h.sequence[2].toHole, 6.0)
+        assertEquals(true, h.gir)
+        assertEquals(4, rec.strokes)
+    }
+
+    @Test fun sandLie() {
+        assertEquals(Lie.SAND, lieAt(hole, pt(27, 350)))
+        assertEquals(Lie.ROUGH, lieAt(hole, pt(60, 200)))
+    }
+
+    @Test fun strokesGainedAddsUp() {
+        // Par 4 in 4: drive, approach to 6 m, two putts. Total SG = E(tee) - 4.
+        val r = Round(course).markShot(pt(0, 0), "Dr").markShot(pt(0, 240), "8i").addPutt(pt(0, 374)).addPutt()
+        val sg = strokesGained(recordOf(r, 99))
+        assertEquals(1, sg.holesCounted)
+        near(sg.total, Baseline.expected(Lie.TEE, 380.0) - 4, 1e-3)
+        assertTrue(sg.offTee != 0.0 && sg.approach != 0.0 && sg.putting != 0.0)
+        assertEquals(0.0, sg.aroundGreen)
+    }
+
+    @Test fun penaltyCountsAgainstTheShot() {
+        val r = Round(course).markShot(pt(0, 0), "Dr").addPenalty().markShot(pt(0, 240)).addPutt(pt(0, 374)).addPutt()
+        val sg = strokesGained(recordOf(r, 99))
+        near(sg.total, Baseline.expected(Lie.TEE, 380.0) - 5, 1e-3)
+    }
+
+    @Test fun baselineIsMonotonicOnTheGreen() {
+        assertTrue(Baseline.expected(Lie.GREEN, 1.0) < Baseline.expected(Lie.GREEN, 3.0))
+        assertTrue(Baseline.expected(Lie.ROUGH, 100.0) > Baseline.expected(Lie.FAIRWAY, 100.0))
+    }
+
+    @Test fun recordRoundTripsAsJson() {
+        val r = Round(course).markShot(pt(0, 0), "Dr").addPutt()
+        val rec = recordOf(r, 99)
+        val j = kotlinx.serialization.json.Json.encodeToString(RoundRecord.serializer(), rec)
+        assertEquals(rec, kotlinx.serialization.json.Json.decodeFromString(RoundRecord.serializer(), j))
+    }
+}

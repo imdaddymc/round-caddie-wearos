@@ -37,8 +37,10 @@ jobs:
         run: ./gradlew :core:test
       - name: Build the watch app
         run: ./gradlew :wear:assembleDebug :wear:bundleRelease
+      - name: Build the phone app
+        run: ./gradlew :mobile:assembleDebug :mobile:bundleRelease
       - name: Lint
-        run: ./gradlew :wear:lintDebug
+        run: ./gradlew :wear:lintDebug :mobile:lintDebug
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -47,5 +49,8 @@ jobs:
             wear/build/outputs/apk/debug/*.apk
             wear/build/outputs/bundle/release/*.aab
             wear/build/reports/lint-results-debug.html
+            mobile/build/outputs/apk/debug/*.apk
+            mobile/build/outputs/bundle/release/*.aab
+            mobile/build/reports/lint-results-debug.html
             core/build/reports/tests/
           if-no-files-found: warn

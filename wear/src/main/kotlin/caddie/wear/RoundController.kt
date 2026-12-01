@@ -10,6 +10,7 @@ import caddie.core.Osm
 import caddie.core.Round
 import caddie.core.Units
 import caddie.core.acceptSwing
+import caddie.core.recordOf
 import caddie.core.Wind
 import caddie.core.elevationSamplePoints
 import caddie.core.clubAverages
@@ -22,6 +23,7 @@ import caddie.wear.data.LocationSource
 import caddie.wear.data.Overpass
 import caddie.wear.data.Settings
 import caddie.wear.data.ShotSensor
+import caddie.wear.data.PhoneSync
 import caddie.wear.data.OpenMeteo
 import caddie.wear.data.Storage
 import caddie.wear.glance.Glance
@@ -305,8 +307,16 @@ class RoundController(private val context: Context) {
 
     fun markShot() = edit { it.markShot(_state.value.fix?.at, time = System.currentTimeMillis()) }
 
+    fun addPutt() = edit { it.addPutt(_state.value.fix?.at) }
+
+    private val phone = PhoneSync(context)
+
     fun endRound() {
         val r = _state.value.round ?: return
+        // The phone app keeps the history and works out stats; send it the round.
+        if (r.scores.any { it.strokes > 0 }) {
+            runCatching { phone.send(recordOf(r, System.currentTimeMillis())) }
+        }
         historyShots = (historyShots + measuredShots(r)).takeLast(600)
         scope.launch(Dispatchers.IO) { storage.addClubShots(measuredShots(r)) }
         save(r.copy(active = false))
