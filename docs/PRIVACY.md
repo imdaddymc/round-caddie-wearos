@@ -13,6 +13,8 @@ Round Caddie is a golf GPS app for Wear OS watches, made by Hussain ("we").
 
 To find courses and load their maps, the app sends a search area (your approximate position, rounded into a search radius around you) to a public OpenStreetMap Overpass server: overpass-api.de, overpass.private.coffee or maps.mail.ru. These servers receive the request like any website visit, including your IP address. We do not run these servers and do not receive the data.
 
+For plays-like distances, the app also sends the course's location and points along its holes to Open-Meteo (api.open-meteo.com) to look up ground heights and the current wind. That request carries course coordinates, not your own position, plus your IP address as with any web request.
+
 Nothing else is sent anywhere. There are no accounts, ads, analytics or tracking, and we do not sell or share data.
 
 ## Keeping and deleting data
