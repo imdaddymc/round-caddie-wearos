@@ -8,6 +8,10 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      RC_KEYSTORE_PASSWORD: ${{ secrets.RC_KEYSTORE_PASSWORD }}
+      RC_KEY_ALIAS: ${{ secrets.RC_KEY_ALIAS }}
+      RC_KEY_PASSWORD: ${{ secrets.RC_KEY_PASSWORD }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -16,6 +20,19 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      # Signs release bundles with the Play upload key when the repo has it as secrets
+      # (RC_KEYSTORE_B64 and friends). Without them the bundles build unsigned.
+      - name: Upload key
+        env:
+          KEYSTORE_B64: ${{ secrets.RC_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            echo "RC_KEYSTORE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+            echo "Release bundles will be signed with the upload key."
+          else
+            echo "No upload key secret; release bundles will be unsigned."
+          fi
       - name: Course maths tests
         run: ./gradlew :core:test
       - name: Build the watch app
