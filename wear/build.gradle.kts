@@ -12,7 +12,8 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.roundcaddie.wear"
+        // Same id as the phone app: the Wear OS data layer only connects apps that share it.
+        applicationId = "com.roundcaddie"
         // Wear OS 3 and later: every watch sold since 2021 (Pixel Watch, Galaxy Watch 4+, TicWatch, Fossil Gen 6).
         minSdk = 30
         // Google Play requires new Wear OS apps and updates to target Android 15 (API 35).
@@ -75,6 +76,7 @@ dependencies {
     implementation("androidx.fragment:fragment:1.8.5")
     implementation("androidx.wear:wear-ongoing:1.0.0")
     implementation("com.google.android.gms:play-services-location:21.3.0")
+    implementation("com.google.android.gms:play-services-wearable:18.2.0")
 
     // Tile and watch-face complication.
     implementation("androidx.wear.tiles:tiles:1.4.1")

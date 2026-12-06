@@ -211,7 +211,7 @@ private fun DistancePage(state: CaddieState, controller: RoundController, nav: N
                     colors = ButtonDefaults.primaryButtonColors(),
                     modifier = Modifier.size(ButtonDefaults.DefaultButtonSize),
                 ) { Text("Shot", fontWeight = FontWeight.Bold) }
-                CompactButton(onClick = { controller.edit { it.addPutt() } }, colors = ButtonDefaults.secondaryButtonColors()) {
+                CompactButton(onClick = { controller.addPutt() }, colors = ButtonDefaults.secondaryButtonColors()) {
                     Text("Putt", fontSize = 9.sp)
                 }
             }
