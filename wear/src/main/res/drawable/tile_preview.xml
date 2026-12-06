@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown in the tile picker: the tile's look, drawn as a vector so it costs nothing. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="192dp" android:height="192dp" android:viewportWidth="192" android:viewportHeight="192">
+    <path android:fillColor="#FF000000" android:pathData="M96,0a96,96 0,1 0,0.1 0z" />
+    <path android:fillColor="#FFAAAAAA" android:pathData="M66,52h60v6h-60z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M72,70h48v44h-48z" />
+    <path android:fillColor="#FF7BD389" android:pathData="M62,128h68v8h-68z" />
+</vector>

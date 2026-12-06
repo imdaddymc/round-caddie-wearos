@@ -10,12 +10,17 @@ import caddie.core.Osm
 import caddie.core.Round
 import caddie.core.Units
 import caddie.core.clubAverages
+import caddie.core.convert
+import caddie.core.greenDistances
+import caddie.core.nearestGreenOf
 import caddie.core.measuredShots
 import caddie.wear.data.Fix
 import caddie.wear.data.LocationSource
 import caddie.wear.data.Overpass
 import caddie.wear.data.Settings
 import caddie.wear.data.Storage
+import caddie.wear.glance.Glance
+import caddie.wear.glance.GlanceUpdates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -118,6 +123,25 @@ class RoundController(private val context: Context) {
             val next = r.autoAdvance(f.at)
             if (next.hole != r.hole) { save(next); buzz() }
         }
+        glances.push(glance())
+    }
+
+    // ---------- tile and complication ----------
+
+    private val glances = GlanceUpdates(context)
+
+    /** What the tile and watch-face complication show: the hole and distances to the green. */
+    fun glance(): Glance? {
+        val s = _state.value
+        val r = s.round?.takeIf { it.active } ?: return null
+        val hole = r.currentHole
+        val here = s.fix?.at
+        val green = hole?.green ?: here?.let { nearestGreenOf(r.course.greens, it) }
+        val d = if (here != null && green != null) greenDistances(here, green) else null
+        return Glance(
+            hole = hole?.ref ?: 0, par = hole?.par ?: 0, units = s.units,
+            front = convert(d?.front, s.units), center = convert(d?.center, s.units), back = convert(d?.back, s.units),
+        )
     }
 
     // ---------- courses ----------
@@ -219,6 +243,7 @@ class RoundController(private val context: Context) {
         _state.update { it.copy(round = if (r.active) r else null) }
         scope.launch(Dispatchers.IO) { storage.saveRound(r) }
         updateGps()
+        glances.push(glance())
     }
 
     private fun refreshClubs() {
