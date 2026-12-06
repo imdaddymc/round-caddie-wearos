@@ -349,6 +349,18 @@ fun SettingsScreen(state: CaddieState, controller: RoundController) {
                 toggleControl = { Switch(checked = state.trackClubs) },
             )
         }
+        if (state.canDetectShots) {
+            item {
+                ToggleChip(
+                    modifier = Modifier.fillMaxWidth(),
+                    checked = state.autoShots,
+                    onCheckedChange = controller::setAutoShots,
+                    label = { Text("Detect shots") },
+                    secondaryLabel = { Text("Marks full swings for you") },
+                    toggleControl = { Switch(checked = state.autoShots) },
+                )
+            }
+        }
         item { Note("Course, hole and hazard outlines come from OpenStreetMap. Anyone can add a missing course at openstreetmap.org.") }
     }
 }

@@ -174,14 +174,15 @@ private fun DistancePage(state: CaddieState, controller: RoundController, nav: N
                 Text(u.label(), fontSize = 12.sp, color = Muted, modifier = Modifier.padding(bottom = 10.dp, start = 2.dp))
             }
             Text("F ${convert(d?.front, u).orDash()}", fontFamily = Digits, fontSize = side, color = Muted)
+            val autoNote = rememberRecent(state.autoShotAt, 8_000)
             Text(
-                buildString {
+                if (autoNote) "Shot detected \u00b7 Undo if not" else buildString {
                     append("Strokes ${round.score.strokes}")
                     progress.sinceLast?.let { append("  ·  so far ${convert(it, u)}") }
                         ?: progress.lastShot?.let { append("  ·  last ${convert(it, u)}") }
                     if (club != null && progress.sinceLast == null) append("  ·  $club")
                 },
-                fontSize = 11.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontSize = 11.sp, color = if (autoNote) Flag else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
             Spacer(Modifier.weight(1f))
@@ -224,6 +225,18 @@ private fun DistancePage(state: CaddieState, controller: RoundController, nav: N
             }
         }
     }
+}
+
+/** True for [forMs] after an event at [atElapsed] (SystemClock.elapsedRealtime), then false again. */
+@Composable
+private fun rememberRecent(atElapsed: Long, forMs: Long): Boolean {
+    var on by remember(atElapsed) {
+        mutableStateOf(atElapsed > 0 && android.os.SystemClock.elapsedRealtime() - atElapsed < forMs)
+    }
+    LaunchedEffect(atElapsed) {
+        if (on) { kotlinx.coroutines.delay(forMs - (android.os.SystemClock.elapsedRealtime() - atElapsed)); on = false }
+    }
+    return on
 }
 
 @Composable
