@@ -119,6 +119,9 @@ class OsmTest {
         assertEquals(7, Osm.holeNumber(mapOf("ref" to "7")))
         assertEquals(7, Osm.holeNumber(mapOf("ref" to "Black - 7")))
         assertEquals(7, Osm.holeNumber(mapOf("name" to "Stadium 7")))
+        // A hole's own name is not a course name (Whistling Straits names every hole).
+        assertEquals("", Osm.courseKey(mapOf("ref" to "3", "name" to "O'Man")))
+        assertEquals("Stadium", Osm.courseKey(mapOf("ref" to "7", "name" to "Stadium 7")))
         assertEquals(12, Osm.holeNumber(mapOf("ref" to "B12")))
     }
 
