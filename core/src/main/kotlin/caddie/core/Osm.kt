@@ -196,7 +196,11 @@ object Osm {
         var k = t["golf:course:name"] ?: t["golf:course"] ?: ""
         if (k.isEmpty()) {
             val ref = t["ref"] ?: ""
-            val src = if (Regex("\\D\\s*\\d+\\s*$").containsMatchIn(ref)) ref else (t["name"] ?: "")
+            // Only text that ends in the hole number ("Stadium 1", "Black - 7") names a course;
+            // a hole's own name ("Outward Bound" at Whistling Straits) does not.
+            val endsInNumber = Regex("\\D\\s*\\d+\\s*$")
+            val name = t["name"] ?: ""
+            val src = if (endsInNumber.containsMatchIn(ref)) ref else if (endsInNumber.containsMatchIn(name)) name else ""
             k = src.replace(Regex("\\d+\\s*$"), "")
                 .replace(Regex("\\bhole\\b", RegexOption.IGNORE_CASE), "")
                 .replace(Regex("[\\s\\-#:,.]+$"), "").trim()
