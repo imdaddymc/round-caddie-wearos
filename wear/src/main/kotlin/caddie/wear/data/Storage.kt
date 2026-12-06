@@ -69,6 +69,10 @@ class Settings(context: Context) {
         get() = p.getBoolean("trackClubs", true)
         set(v) = p.edit().putBoolean("trackClubs", v).apply()
 
+    var playsLike: Boolean
+        get() = p.getBoolean("playsLike", true)
+        set(v) = p.edit().putBoolean("playsLike", v).apply()
+
     var autoShots: Boolean
         get() = p.getBoolean("autoShots", true)
         set(v) = p.edit().putBoolean("autoShots", v).apply()

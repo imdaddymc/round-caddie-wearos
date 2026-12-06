@@ -56,6 +56,11 @@ import androidx.wear.compose.material.ToggleChip
 import caddie.core.Green
 import caddie.core.HazardKind
 import caddie.core.LatLon
+import caddie.core.PlaysLike
+import caddie.core.bearing
+import caddie.core.distance
+import caddie.core.elevationAt
+import caddie.core.playsLike
 import caddie.core.Side
 import caddie.core.convert
 import caddie.core.greenDistances
@@ -173,7 +178,15 @@ private fun DistancePage(state: CaddieState, controller: RoundController, nav: N
                 Text(convert(d?.center, u).orDash(), fontFamily = Digits, fontSize = big, color = Color.White, lineHeight = big)
                 Text(u.label(), fontSize = 12.sp, color = Muted, modifier = Modifier.padding(bottom = 10.dp, start = 2.dp))
             }
-            Text("F ${convert(d?.front, u).orDash()}", fontFamily = Digits, fontSize = side, color = Muted)
+            val plays = playsLikeTo(state, green?.target)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("F ${convert(d?.front, u).orDash()}", fontFamily = Digits, fontSize = side, color = Muted)
+                // Plays-like: the centre distance adjusted for height and wind, when it differs.
+                if (plays != null && kotlin.math.abs(plays.metres - (d?.center ?: plays.metres)) >= 2) {
+                    Text("  plays ", fontSize = 11.sp, color = Flag, modifier = Modifier.padding(bottom = 2.dp))
+                    Text("${convert(plays.metres, u)}", fontFamily = Digits, fontSize = side, color = Flag)
+                }
+            }
             val autoNote = rememberRecent(state.autoShotAt, 8_000)
             Text(
                 if (autoNote) "Shot detected \u00b7 Undo if not" else buildString {
@@ -225,6 +238,18 @@ private fun DistancePage(state: CaddieState, controller: RoundController, nav: N
             }
         }
     }
+}
+
+/** The plays-like distance from the player to [target], or null when heights and wind aren't known. */
+private fun playsLikeTo(state: CaddieState, target: LatLon?): PlaysLike? {
+    if (!state.playsLike || target == null) return null
+    val here = state.fix?.at ?: return null
+    val heights = state.round?.course?.elevation.orEmpty()
+    val from = elevationAt(here, heights)
+    val to = elevationAt(target, heights)
+    val rise = if (from != null && to != null) to - from else null
+    if (rise == null && state.wind == null) return null
+    return playsLike(distance(here, target), rise, state.wind, bearing(here, target))
 }
 
 /** True for [forMs] after an event at [atElapsed] (SystemClock.elapsedRealtime), then false again. */
