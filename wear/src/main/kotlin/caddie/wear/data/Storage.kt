@@ -77,6 +77,10 @@ class Settings(context: Context) {
         get() = p.getBoolean("autoShots", true)
         set(v) = p.edit().putBoolean("autoShots", v).apply()
 
+    var trackWorkout: Boolean
+        get() = p.getBoolean("trackWorkout", true)
+        set(v) = p.edit().putBoolean("trackWorkout", v).apply()
+
     var seenTips: Boolean
         get() = p.getBoolean("seenTips", false)
         set(v) = p.edit().putBoolean("seenTips", v).apply()
